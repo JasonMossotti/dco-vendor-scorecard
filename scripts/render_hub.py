@@ -14,6 +14,7 @@ import argparse
 import json
 import sys
 from collections import Counter
+from datetime import timedelta
 from html import escape
 from pathlib import Path
 
@@ -107,6 +108,8 @@ def facts() -> dict:
     from scorecard import certifications as CERT
     ce = CERT.page_data()
     start, end = sc["window"]["start"], sc["window"]["end"]
+    # The window's end is exclusive (midnight after the last day); show the last day, as every other page does.
+    end = end - timedelta(seconds=1)
     return {
         "window": f"{start:%b} {start.day} to {end:%b} {end.day}, {end:%Y}",
         "it": {"name": sc["supplier"], "defaults": sc["totals"]["defaults"], "credits": sc["credits"]["payable"],
@@ -384,8 +387,20 @@ def body(f: dict) -> str:
         'for the data hall work and a Security Partner for the guards, door alarms, visitors, and media destruction in its halls. '
         'Each is measured against its own SLA from the Customer\'s Telemetry of Record, and outages '
         'that cross the boundary between them are attributed under the Interface Agreement.</p></section>'
-        f'{partners}<div class="grid">{"".join(tiles)}</div>{follow}'
+        f'{START_HERE}{partners}<div class="grid">{"".join(tiles)}</div>{follow}'
         f'<section class="docs"><h2>Contracts and reports</h2><ul>{docs}</ul></section>')
+
+
+# A first visit has twenty tabs to choose from; this strip is the short path through the story.
+START_STEPS = [
+    ("Scorecards", "app/", "what each partner reported against what the Customer measured, and the service credits."),
+    ("Availability", "availability/", "where the GPU-hours went, and which partner owns each lost hour under the contracts."),
+    ("The rack A07 outage", "alarms/", "one cross-partner event on the Alarm Board, then its post-incident review."),
+    ("Weekly Review", "weekly/", "the operating cadence: the week's pack and a one-page leadership brief."),
+]
+START_HERE = ('<section class="start"><h2>Start here</h2><ol>'
+              + "".join(f'<li><a href="{h}">{escape(t)}</a> <span>{escape(d)}</span></li>' for t, h, d in START_STEPS)
+              + '</ol></section>')
 
 
 def html_page() -> str:

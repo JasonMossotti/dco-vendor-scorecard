@@ -65,7 +65,7 @@ python scripts/render_sla.py && python scripts/render_site.py && python scripts/
 # generate_certs.py reads data/ehs and data/security; KM-15 on the IT scorecard reads the committed data/certs (if generate_certs.py changes it, run build_scorecard.py again)
 # render_scorecards.py runs inside build_site.py (the Scorecards page is built with the site, from the shipped datasets)
 # generate_telemetry.py writes the GPU telemetry, the energy meters (they follow the racks, CDUs, and thermal walls), then CDU, power, network, and mechanical
-pytest -q                                      # 910 tests as of 2026-10-23
+pytest -q                                      # 911 tests as of 2026-12-02
 python scripts/build_site.py --out _site       # the GitHub Pages build
 ```
 
