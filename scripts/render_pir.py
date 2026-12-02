@@ -21,10 +21,12 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from scorecard import sitenav  # noqa: E402
 from scorecard import command  # noqa: E402
+from scorecard import pir_check  # noqa: E402
 from scorecard.pir import OSR, Dataset, build_index, build_review  # noqa: E402
 
 SAMPLE = ROOT / "data" / "sample"
 REVIEWS = ROOT / "pir" / "reviews"
+DRAFTS = ROOT / "pir" / "drafts"
 BADGE_NOTE = ("Landlord badge readers record entries only, so two entries in a row mean the person left and came back; "
               "IT Partner readers record entries and exits.")
 OUT = ROOT / "docs" / "pir"
@@ -32,6 +34,24 @@ OUT = ROOT / "docs" / "pir"
 
 def reviews() -> list[dict]:
     return [yaml.safe_load(p.read_text(encoding="utf-8")) for p in sorted(REVIEWS.glob("*.yaml"))]
+
+
+def claude_drafts(index: dict, rv: list[dict], ctx: pir_check.Context) -> list[dict]:
+    """Claude's committed drafts (pir/drafts/), each with its checks against the facts and the signed review of the
+    same record, if there is one, for the side-by-side comparison."""
+    covers = {}
+    for r in rv:
+        f = index[r["ref"]]
+        for x in (r["ref"], f.get("ticket"), f.get("work_order")):
+            if x:
+                covers.setdefault(x, r["id"])
+    out = []
+    for p in sorted(DRAFTS.glob("PIR-DRAFT-*.yaml")):
+        a = yaml.safe_load(p.read_text(encoding="utf-8"))
+        f = index[a["ref"]]
+        signed = next((covers[x] for x in (a["ref"], f.get("ticket"), f.get("work_order")) if x and x in covers), "")
+        out.append({"review": a, "checks": pir_check.run(a, ctx, draft=True), "signed": signed})
+    return out
 
 
 def markdown(f: dict, a: dict) -> str:
@@ -112,7 +132,8 @@ def html_page() -> str:
     index = build_index(ds)
     # The devices one connection away are for search only, not text the page shows, so the popups skip them.
     near = {ref: f.pop("near") for ref, f in index.items()}
-    data = {"index": index, "reviews": rv, "osr": {k: list(v) for k, v in OSR.items()}, "badge_note": BADGE_NOTE,
+    ctx = pir_check.context(ds)
+    data = {"index": index, "reviews": rv, "claude": claude_drafts(index, rv, ctx), "osr": {k: list(v) for k, v in OSR.items()}, "badge_note": BADGE_NOTE,
             # the review links to its replay on the Emergency tab, with the score
             "command": {"replays": [{"review": r["review"], "summary": r["summary"]} for r in command.build()["replays"]]}}
     tpl = sitenav.inject((ROOT / "templates" / "pir.html").read_text(encoding="utf-8"), "pir")

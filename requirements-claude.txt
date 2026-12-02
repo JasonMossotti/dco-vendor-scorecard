@@ -1,0 +1,4 @@
+-r requirements.txt
+# Claude-drafted post-incident reviews only (scripts/draft_pir.py). Nothing else in the project needs it,
+# and the tests use a stand-in client, so CI does not install it.
+anthropic==2.16.0

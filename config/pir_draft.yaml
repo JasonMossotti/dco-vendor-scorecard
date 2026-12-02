@@ -1,0 +1,44 @@
+# Claude-drafted post-incident reviews: scripts/draft_pir.py and src/scorecard/pir_draft.py.
+# Claude drafts the judgment fields of a review; the facts come from src/scorecard/pir.py and every draft is
+# checked against them by src/scorecard/pir_check.py. A draft is not a review until people sign it.
+
+# Change prompt_version whenever the style guide, the schema, or the inputs change: the committed drafts
+# record the version they were written with, and the tests say when they need drafting again.
+prompt_version: pir-draft-v1
+model: claude-opus-5-5
+effort: high                 # output_config.effort: thinking depth and token spend
+max_tokens: 32000            # streamed, so a long draft is not cut off by an HTTP timeout
+max_attempts: 2              # one retry, sent the problems the checks found
+refusal_fallback: true       # server-side fallback (beta server-side-fallback-2026-07-01, fallbacks: default)
+examples: 2                  # signed reviews shown for tone and depth; never the record's own review
+
+# US dollars per million tokens, Claude API list prices checked 2026-12-02. Used only to record what each
+# draft cost; the bill is the source of truth. Cache writes are 1.25x input, cache reads 0.05x for this model.
+prices:
+  claude-opus-5-5: {input: 4.00, output: 20.00, cache_write: 5.00, cache_read: 0.20}
+  claude-opus-4-8: {input: 5.00, output: 25.00, cache_write: 6.25, cache_read: 0.50}
+  claude-fable-5-2: {input: 8.00, output: 40.00, cache_write: 10.00, cache_read: 0.20}
+
+# The roles that may own an action. A draft proposes an owner by role, never by person.
+owners:
+  - Customer Site Lead
+  - Customer EHS
+  - Customer Security Lead
+  - Landlord Chief Engineer
+  - IT Partner Site Manager
+  - Security Partner Site Manager
+
+# How person IDs in the records are shown to Claude: by role, so no individual leaves the repository.
+roles:
+  RSS: IT Partner technician
+  CCF-E: Landlord engineer
+  LGP: Security Partner officer
+  CUS: Customer staff member
+
+factor_types:
+  - Procedure not followed
+  - Procedure inadequate
+  - Equipment
+  - Design and identification
+  - Change control
+  - External

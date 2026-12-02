@@ -49,6 +49,11 @@ textarea { min-height:70px; resize:vertical; }
 pre.tpl { white-space:pre-wrap; font:13px/1.45 ui-monospace,Consolas,monospace; background:#fffef6; border:1px solid var(--line); border-radius:6px; padding:8px 10px; margin:6px 0; }
 tr.step td { background:var(--panel); font-weight:600; } tr.why td { font-size:12px; color:var(--ink); background:#fdf3f2; }
 .crit { margin:0; padding-left:16px; font-size:12px; }
+.claude { border:1px solid #c9b8f0; background:#f6f2fe; border-radius:8px; padding:12px 16px; margin:0 0 16px; }
+.claude h3 { margin:0 0 6px; font-size:15px; } .claude .btn { margin:6px 6px 0 0; }
+.ctag { display:inline-block; font-size:11px; font-weight:600; color:#5b3fb0; background:#efe8fd; border:1px solid #c9b8f0; border-radius:10px; padding:0 7px; margin-left:8px; vertical-align:middle; white-space:nowrap; }
+.checks { list-style:none; padding:0; margin:6px 0 0; font-size:13px; } .checks li::before { content:"\2713  "; color:var(--ok); font-weight:700; } .checks li.fail::before { content:"\2717  "; color:var(--bad); }
+table.cmp td { width:46%; } table.cmp td.f { width:8%; font-weight:600; color:var(--muted); font-size:12px; }
 @media print { header.top, .autofill, .addrow { display:none !important; } body { background:#fff; } main { box-shadow:none; margin:0; max-width:none; padding:0; } h2 { break-after:avoid; } tr { break-inside:avoid; } }
 </style>
 </head>
@@ -76,6 +81,8 @@ let draftRef = "";                    // the record the blank form is filled fro
 const BY_ID = Object.fromEntries(DATA.reviews.map(r => [r.id, r]));
 const REVIEWED = {};                  // record number -> completed review id
 DATA.reviews.forEach(r => { const f = DATA.index[r.ref]; [r.ref, f.ticket, f.work_order].filter(Boolean).forEach(x => REVIEWED[x] = REVIEWED[x] || r.id); });
+const CLAUDE = Object.fromEntries((DATA.claude || []).map(c => [c.review.ref, c]));   // Claude's committed drafts, by record
+let claudeRef = "";                   // the Claude draft on screen (#draft=<record>, #compare=<record>)
 const KEY = "usm.pir.drafts";         // drafts live in this browser only
 function drafts() { try { return JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { return {}; } }
 function saveDrafts(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); return true; } catch (e) { return false; } }
@@ -108,8 +115,27 @@ function field(name, value, edit, rows = 3) {
   return edit ? `<textarea data-f="${name}" rows="${rows}">${esc(value)}</textarea>` : `<div>${esc(value) || "<span class='note'>(not completed)</span>"}</div>`;
 }
 
+// Claude's draft: a banner with how it was made and its checks, and a tag on every section Claude wrote.
+function claudeBanner(c) {
+  const a = c.review, d = a.draft;
+  const passed = c.checks.filter(x => !x.problems.length).length;
+  const u = d.usage;
+  return `<div class="claude" id="claudebanner"><h3>Claude draft, not reviewed</h3>` +
+    `<div>Written by ${esc(d.model)} on ${esc(String(d.generated).slice(0, 10))} from the facts of ${esc(a.ref)}, which are shown on this page exactly as the data has them. ` +
+    `The sections tagged <span class="ctag">Drafted by Claude</span> are a first draft of the judgment for the review meeting to edit; nothing here is agreed until people sign it.</div>` +
+    `<div style="margin-top:8px"><b>${esc(passed)} of ${esc(c.checks.length)} checks against the facts pass</b> (attempts: ${esc(d.validation.attempts)}).</div>` +
+    `<ul class="checks">${c.checks.map(x => `<li class="${x.problems.length ? "fail" : ""}">${esc(x.check)}${x.problems.length ? ": " + esc(x.problems.join("; ")) : ""}</li>`).join("")}</ul>` +
+    `<p class="note">The checks prove the draft quotes the data correctly: every time, duration, GPU-hours figure, record, device, and code. They cannot prove its reasoning is right; that is what the review meeting is for. ` +
+    `Prompt ${esc(d.prompt_version)}; ${esc((u.input_tokens + u.cache_creation_input_tokens + u.cache_read_input_tokens).toLocaleString("en-US"))} tokens in, ${esc(u.output_tokens.toLocaleString("en-US"))} out, $${esc(Number(u.cost_usd).toFixed(2))}. ` +
+    (d.examples_withheld && d.examples_withheld.length ? `The signed review of this incident (${esc(d.examples_withheld.join(", "))}) was withheld from Claude; the examples it saw were ${esc(d.examples_used.join(", "))}. ` : `The examples Claude saw were ${esc(d.examples_used.join(", "))}. `) +
+    `People are shown to Claude by role, never by name or ID. Made with <code>python scripts/draft_pir.py --ref ${esc(a.ref)}</code>.</p>` +
+    `<button class="btn" id="startclaude">Start review from this draft</button>${c.signed ? `<a class="btn" id="tocompare" href="#compare=${esc(a.ref)}">Compare with signed review ${esc(c.signed)}</a>` : ""}` +
+    `</div>`;
+}
+
 function render(f, a, edit) {
   a = a || {};
+  const cl = !edit && a.draft ? `<span class="ctag">Drafted by Claude</span>` : "";
   const pl = a.plain_language || {};
   const sev = a.severity || {};
   const osr = sev.osr_level || (f && f.osr_suggested.level);
@@ -117,7 +143,11 @@ function render(f, a, edit) {
   if (edit) h += `<div class="autofill"><b>Auto-fill from</b><input type="text" id="ref" placeholder="Any record, e.g. INC3900001, WO-41024, MOP-310" value="${esc(f ? f.ref : "")}"><button id="go">Fill facts</button>` +
     (f ? `<button id="yaml" class="btn">Export YAML</button><button id="deldraft" class="btn">Delete draft</button>` : "") +
     `<span class="note" id="refnote">${f ? `Draft ${esc("PIR-DRAFT-" + f.ref)} is saved in this browser as you type.` : `${Object.keys(DATA.index).length} records indexed: every incident, change, work order, method of procedure, and preventive maintenance task in the sample month.`}</span><span class="saved" id="savednote"></span></div>`;
-  h += `<h1>${edit ? `<input type="text" data-f="title" value="${esc(a.title || (f ? f.title : ""))}" placeholder="Incident title">` : esc(a.title)}</h1>`;
+  if (!edit && a.draft && CLAUDE[a.ref]) h += claudeBanner(CLAUDE[a.ref]);
+  const from = edit && f && drafts()[f.ref] && drafts()[f.ref].from;
+  if (from) h += `<div class="claude" id="fromclaude"><b>Started from Claude's draft</b> (${esc(from.model)}, ${esc(String(from.generated).slice(0, 10))}). Edit every section, set owners and due dates, add what was sent, and answer its open questions before signing:` +
+    `<ul>${(from.open_questions || []).map(q => `<li>${esc(q)}</li>`).join("")}</ul></div>`;
+  h += `<h1>${edit ? `<input type="text" data-f="title" value="${esc(a.title || (f ? f.title : ""))}" placeholder="Incident title">` : esc(a.title)}${cl}</h1>`;
   h += `<p class="sub">${esc(a.id || (f ? "PIR-DRAFT-" + f.ref : "PIR-draft"))} · Status: ${edit ? `<select data-f="status">${["Draft", "In review", "Approved; action items in progress", "Action items closed"].map(o => `<option${o === a.status ? " selected" : ""}>${o}</option>`).join("")}</select>` : esc(a.status)} · Blameless review: findings describe systems and procedures, not individuals.</p>`;
   h += `<div class="grid">` + [
     ["Incident date", f && f.date], ["Ticket", f && f.ticket], ["Work order", f && f.work_order], ["MOP", f && f.mops.join(", ")],
@@ -127,7 +157,7 @@ function render(f, a, edit) {
   if (f && ["chg", "mop", "pm"].includes(f.kind)) h += `<p class="note">This record is a ${esc(f.type_label.toLowerCase())}: its facts are the ${f.kind === "pm" ? "due" : "approved"} window, the work recorded, its alarms, and its findings. Response targets apply to incidents and work orders.</p>`;
   if (osr) h += `<p class="note">OSR ${esc(osr)} (${esc(DATA.osr[osr][0])}): ${esc(DATA.osr[osr][1])} ${esc(sev.osr_rationale || "")}</p>`;
 
-  h += `<h2>In plain language</h2><div class="plain">` + [["What happened?", "what_happened"], ["Who was affected?", "who_was_affected"], ["Why did it happen?", "why"], ["What are we doing about it?", "what_we_are_doing"]]
+  h += `<h2>In plain language${cl}</h2><div class="plain">` + [["What happened?", "what_happened"], ["Who was affected?", "who_was_affected"], ["Why did it happen?", "why"], ["What are we doing about it?", "what_we_are_doing"]]
     .map(([q, k]) => `<div class="card"><h3>${q}</h3>${field("pl." + k, pl[k], edit, 5)}</div>`).join("") + `</div>`;
   if (f) {
     const im = f.impact;
@@ -138,7 +168,7 @@ function render(f, a, edit) {
     h += `<h2>Timeline at a glance</h2>${swimlane(f)}`;
   }
   h += `<div class="tech">`;
-  h += `<h2>Summary (technical)</h2>${field("summary_technical", a.summary_technical, edit, 6)}`;
+  h += `<h2>Summary (technical)${cl}</h2>${field("summary_technical", a.summary_technical, edit, 6)}`;
   h += `<div class="grid" style="margin-top:10px">` + [["Trigger", "trigger"], ["Detection", "detection"], ["Resolution", "resolution"]].map(([k, n]) => `<div class="kv"><b>${k}</b>${field(n, a[n], edit)}</div>`).join("") + `</div>`;
   if (f) {
     h += `<h2>Response against targets</h2><table><tr><th>Measure</th><th>From (UTC)</th><th>To (UTC)</th><th>Elapsed</th><th>Target</th><th>Result</th></tr>` +
@@ -154,34 +184,74 @@ function render(f, a, edit) {
       (f.mop_overrun ? `<li>${esc(f.mop_overrun.mop)} window ended ${esc(f.mop_overrun.window_end.slice(11, 19))}Z; its equipment was closed at ${esc(f.mop_overrun.closed.slice(11, 19))}Z, ${esc(f.mop_overrun.overrun)} past the approved window.</li>` : "") + `</ul>`;
   }
   const ehs = a.ehs || {};
-  h += `<h2>EHS screening</h2><div class="grid"><div class="kv"><b>Injuries</b>${edit ? `<input type="text" data-f="ehs.injuries" value="${esc(ehs.injuries ?? 0)}">` : esc(ehs.injuries ?? 0)}</div><div class="kv"><b>Screening</b>${field("ehs.screening", ehs.screening, edit)}</div><div class="kv"><b>Referral</b>${field("ehs.referral", ehs.referral, edit)}</div></div>`;
-  h += `<h2>Contributing factors</h2><p class="note">Classified as Uptime Institute does for human-error outages: procedure not followed, procedure inadequate, plus equipment, design, and change control.</p><table><tr><th>ID</th><th>Type</th><th>Factor</th></tr>` +
+  h += `<h2>EHS screening${cl}</h2><div class="grid"><div class="kv"><b>Injuries</b>${edit ? `<input type="text" data-f="ehs.injuries" value="${esc(ehs.injuries ?? 0)}">` : esc(ehs.injuries ?? 0)}</div><div class="kv"><b>Screening</b>${field("ehs.screening", ehs.screening, edit)}</div><div class="kv"><b>Referral</b>${field("ehs.referral", ehs.referral, edit)}</div></div>`;
+  h += `<h2>Contributing factors${cl}</h2><p class="note">Classified as Uptime Institute does for human-error outages: procedure not followed, procedure inadequate, plus equipment, design, and change control.</p><table><tr><th>ID</th><th>Type</th><th>Factor</th></tr>` +
     (a.factors || [{id: "F1", type: "", text: ""}, {id: "F2", type: "", text: ""}]).map((x, i) => `<tr><td>${esc(x.id)}</td><td>${edit ? `<select data-f="factors.${i}.type">${["", "Procedure not followed", "Procedure inadequate", "Equipment", "Design and identification", "Change control", "External"].map(o => `<option${o === x.type ? " selected" : ""}>${o}</option>`).join("")}</select>` : esc(x.type)}</td><td>${field(`factors.${i}.text`, x.text, edit, 2)}</td></tr>`).join("") + `</table>`;
   h += `</div>`;
   const ls = a.lessons || {};
-  h += `<h2>Lessons</h2><div class="plain">` + [["What went well", "went_well"], ["What went poorly", "went_poorly"], ["Where we got lucky", "lucky"]].map(([t, k]) =>
+  h += `<h2>Lessons${cl}</h2><div class="plain">` + [["What went well", "went_well"], ["What went poorly", "went_poorly"], ["Where we got lucky", "lucky"]].map(([t, k]) =>
     `<div class="card"><h3>${t}</h3>${edit ? `<textarea data-f="lessons.${k}" rows="5">${esc((ls[k] || []).join("\n"))}</textarea>` : `<ul>${(ls[k] || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>`}</div>`).join("") + `</div>`;
-  h += `<h2>Action items</h2><p class="note">Status as of ${edit ? `<input type="text" data-f="status_as_of" value="${esc(a.status_as_of || "")}" placeholder="YYYY-MM-DD">` : esc(a.status_as_of)}</p><table><tr><th>ID</th><th>Action</th><th>Factor</th><th>Owner</th><th>Priority</th><th>Due</th><th>Success criterion</th><th>Status</th></tr>` +
+  if (!edit && a.open_questions && a.open_questions.length) h += `<h2>Open questions for the review meeting${cl}</h2><p class="note">What the records cannot tell; people answer these before signing.</p><ul>${a.open_questions.map(q => `<li>${esc(q)}</li>`).join("")}</ul>`;
+  h += `<h2>Action items${cl}</h2><p class="note">${cl ? "Proposed: one or more per factor, owned by a role. Due dates and statuses are agreed at the review meeting." : `Status as of ${edit ? `<input type="text" data-f="status_as_of" value="${esc(a.status_as_of || "")}" placeholder="YYYY-MM-DD">` : esc(a.status_as_of)}`}</p><table><tr><th>ID</th><th>Action</th><th>Factor</th><th>Owner</th><th>Priority</th><th>Due</th><th>Success criterion</th><th>Status</th></tr>` +
     (a.actions || [{id: "A1"}, {id: "A2"}, {id: "A3"}]).map((x, i) => `<tr><td>${esc(x.id)}</td>` + ["action", "factor", "owner", "priority", "due", "success", "status"].map(k => `<td${k === "due" ? ' class="num"' : ""}>${edit ? `<input type="text" data-f="actions.${i}.${k}" value="${esc(x[k] || "")}">` : esc(x[k])}</td>`).join("") + `</tr>`).join("") + `</table>`;
-  h += `<div class="tech"><h2>Communications log</h2><table><tr><th>Time</th><th>To</th><th>Message</th></tr>` +
-    (a.communications || [{}, {}]).map((x, i) => `<tr>` + ["local", "to", "message"].map(k => `<td>${edit ? `<input type="text" data-f="communications.${i}.${k}" value="${esc(x[k] || "")}">` : esc(x[k])}</td>`).join("") + `</tr>`).join("") + `</table>`;
+  h += `<div class="tech"><h2>Communications log</h2>` + (cl ? `<p class="note">Not drafted: what was actually sent is a record, and people add it at review.</p>` : `<table><tr><th>Time</th><th>To</th><th>Message</th></tr>` +
+    (a.communications || [{}, {}]).map((x, i) => `<tr>` + ["local", "to", "message"].map(k => `<td>${edit ? `<input type="text" data-f="communications.${i}.${k}" value="${esc(x[k] || "")}">` : esc(x[k])}</td>`).join("") + `</tr>`).join("") + `</table>`);
   if (f && f.repeats.length) {
     const rr = a.repeat_rulings || {};
-    h += `<h2>Repeat-event check</h2><p class="note">Other records in the window on the same rack or busway. Each is ruled in or out as related.</p><ul>` +
+    h += `<h2>Repeat-event check${cl}</h2><p class="note">Other records in the window on the same rack or busway. Each is ruled in or out as related${cl ? "; Claude's rulings are proposals for people to confirm" : ""}.</p><ul>` +
       f.repeats.map(r => {
         const rl = rr[r.ref] || {};
         const ruling = edit
           ? `<br><select data-f="repeat.${esc(r.ref)}.related">${["", "Related", "Not related"].map(o => `<option${o === (rl.related === undefined ? "" : rl.related ? "Related" : "Not related") ? " selected" : ""}>${o}</option>`).join("")}</select> <input type="text" data-f="repeat.${esc(r.ref)}.reason" value="${esc(rl.reason || "")}" placeholder="Why it is or is not related">`
-          : rl.related === undefined ? ` <b>Not yet ruled.</b>` : ` <b>${rl.related ? "Related" : "Not related"}:</b> ${esc(rl.reason)}`;
+          : rl.related === undefined ? ` <b>Not yet ruled.</b>` : ` <b>${rl.proposed ? "Proposed: " : ""}${rl.related ? "Related" : "Not related"}:</b> ${esc(rl.reason)}`;
         return `<li>${esc(r.ref)} (${esc(r.opened.slice(0, 16).replace("T", " "))}Z): ${esc(r.what)}.${ruling}</li>`;
       }).join("") + `</ul>`;
   }
   h += `</div>`;
-  h += `<h2>Sign-off</h2><div class="sign">${(a.signoff || [{role: "Customer Site Lead (Incident Commander)"}, {role: "Landlord"}, {role: "IT Partner"}]).map(s => `<div>${esc(s.role)}<br><span class="note">${s.date ? "Signed " + esc(s.date) : "Signature and date"}</span></div>`).join("")}</div>`;
-  h += `<p class="note" style="margin-top:24px">Synthetic data for a portfolio demonstration; all names and events are fictional. Facts are generated from the dataset by src/scorecard/pir.py; ${edit ? "this draft's judgment fields are saved in this browser; Export YAML gives the file for pir/reviews/." : `this review's judgment fields are in pir/reviews/${esc(a.id || "")}.yaml.`}</p>`;
+  if (cl) h += `<h2>Sign-off</h2><p class="note">Not signed: this is Claude's draft. It becomes a review when people edit it, sign it, and add it to pir/reviews/ with the next review number.</p>`;
+  else h += `<h2>Sign-off</h2><div class="sign">${(a.signoff || [{role: "Customer Site Lead (Incident Commander)"}, {role: "Landlord"}, {role: "IT Partner"}]).map(s => `<div>${esc(s.role)}<br><span class="note">${s.date ? "Signed " + esc(s.date) : "Signature and date"}</span></div>`).join("")}</div>`;
+  h += `<p class="note" style="margin-top:24px">Synthetic data for a portfolio demonstration; all names and events are fictional. Facts are generated from the dataset by src/scorecard/pir.py; ${edit ? "this draft's judgment fields are saved in this browser; Export YAML gives the file for pir/reviews/." : cl ? `Claude's draft is in pir/drafts/${esc(a.id || "")}.yaml, with the responses it was built from in pir/drafts/raw/.` : `this review's judgment fields are in pir/reviews/${esc(a.id || "")}.yaml.`}</p>`;
   return h;
 }
 
+function compare(c) {
+  const a = c.review, b = BY_ID[c.signed], list = x => (x || []).map(v => `<li>${esc(v)}</li>`).join("");
+  const rows = [
+    ["Title", esc(a.title), esc(b.title)],
+    ...[["What happened?", "what_happened"], ["Who was affected?", "who_was_affected"], ["Why did it happen?", "why"], ["What are we doing about it?", "what_we_are_doing"]]
+      .map(([q, k]) => [q, esc(a.plain_language[k]), esc(b.plain_language[k])]),
+    ["Summary (technical)", esc(a.summary_technical), esc(b.summary_technical)],
+    ...["trigger", "detection", "resolution"].map(k => [k[0].toUpperCase() + k.slice(1), esc(a[k]), esc(b[k])]),
+    ["Internal severity", esc(a.severity.internal), esc(b.severity.internal)],
+    ["Contributing factors", `<ul>${list(a.factors.map(x => `${x.id} ${x.type}: ${x.text}`))}</ul>`, `<ul>${list(b.factors.map(x => `${x.id} ${x.type}: ${x.text}`))}</ul>`],
+    ...[["What went well", "went_well"], ["What went poorly", "went_poorly"], ["Where we got lucky", "lucky"]].map(([t, k]) => [t, `<ul>${list(a.lessons[k])}</ul>`, `<ul>${list(b.lessons[k])}</ul>`]),
+    ["Actions", `<ul>${list(a.actions.map(x => `${x.id} (${x.factor}, ${x.owner}, ${x.priority}): ${x.action}`))}</ul>`, `<ul>${list(b.actions.map(x => `${x.id} (${x.factor}, ${x.owner}, ${x.priority}, due ${x.due}): ${x.action}`))}</ul>`],
+    ["Repeat events", `<ul>${list(Object.entries(a.repeat_rulings || {}).map(([k, v]) => `${k}: ${v.related ? "related" : "not related"}. ${v.reason}`))}</ul>`, `<ul>${list(Object.entries(b.repeat_rulings || {}).map(([k, v]) => `${k}: ${v.related ? "related" : "not related"}. ${v.reason}`))}</ul>`],
+    ["Open questions", `<ul>${list(a.open_questions)}</ul>`, `<span class="note">(answered in the meeting)</span>`],
+  ];
+  const sb = DATA.claude.find(x => x.review.ref === a.ref);
+  const passed = sb.checks.filter(x => !x.problems.length).length;
+  return `<h1>Claude's draft beside the signed review</h1><p class="sub">${esc(a.ref)}: ${esc(a.id)} (Claude, not reviewed) and ${esc(b.id)} (signed ${esc((b.signoff[0] || {}).date || "")}). ` +
+    `The facts are the same for both and are not repeated here. Claude did not see ${esc(b.id)} when it wrote its draft. Both pass every check against the facts (draft: ${esc(passed)} of ${esc(sb.checks.length)}).</p>` +
+    `<p><a class="btn" href="#draft=${esc(a.ref)}">Open Claude's draft</a> <a class="btn" href="#${esc(b.id)}">Open ${esc(b.id)}</a></p>` +
+    `<table class="cmp"><tr><th></th><th>Claude's draft</th><th>Signed review ${esc(b.id)}</th></tr>` +
+    rows.map(([k, x, y]) => `<tr><td class="f">${esc(k)}</td><td>${x}</td><td>${y}</td></tr>`).join("") + `</table>` +
+    `<p class="note" style="margin-top:16px">What to look for: what the draft got from the records alone, what the people in the room knew that the records do not hold, and what the draft asked rather than guessed.</p>`;
+}
+// Copy Claude's draft into this browser's form, where people finish it. The YAML they export keeps a note that Claude drafted it.
+function startFromClaude(ref) {
+  const c = CLAUDE[ref], src = JSON.parse(JSON.stringify(c.review)), d = src.draft;
+  const a = toReview({}, DATA.index[ref]);
+  ["title", "plain_language", "summary_technical", "trigger", "detection", "resolution", "factors", "lessons", "ehs"].forEach(k => a[k] = src[k]);
+  a.severity = {osr_level: src.severity.osr_level, priority: src.severity.priority, osr_rationale: src.severity.osr_rationale, internal: src.severity.internal};
+  a.actions = src.actions.map(x => ({id: x.id, action: x.action, factor: x.factor, owner: x.owner, priority: x.priority, due: "", success: x.success, status: "Not started"}));
+  a.repeat_rulings = Object.fromEntries(Object.entries(src.repeat_rulings || {}).map(([k, v]) => [k, {related: v.related, reason: v.reason}]));
+  a.communications = [{}, {}];
+  const ds = drafts();
+  ds[ref] = {saved: new Date().toISOString(), a, from: {model: d.model, prompt_version: d.prompt_version, generated: d.generated, open_questions: src.open_questions || []}};
+  saveDrafts(ds);
+  setMode("blank", ref);
+}
 function collect() {
   const out = {};
   document.querySelectorAll("[data-f]").forEach(el => out[el.dataset.f] = el.value);
@@ -262,16 +332,20 @@ function toYaml(v, ind = "") {
   return JSON.stringify(v);
 }
 function reviewYaml(a) {
+  const fr = draftRef && drafts()[draftRef] && drafts()[draftRef].from;
+  if (fr) a = Object.assign({}, a, {drafted_by: {model: fr.model, prompt_version: fr.prompt_version, generated: fr.generated}});
   return "# Post-incident review draft exported from the Post-Incident Review page. Facts come from the data;\n# give it the next review number as its file name and id, then add it to pir/reviews/ once it is signed off.\n" + toYaml(a).replace(/^\n/, "") + "\n";
 }
 
 // ----------------------------------------------------------------------------- the review list and search
 function entries(all) {
   const out = DATA.reviews.map(r => ({id: r.id, ref: r.ref, title: r.title, status: r.status, href: "#" + r.id, label: r.id}));
+  Object.keys(CLAUDE).sort().forEach(ref => out.push({id: CLAUDE[ref].review.id, ref, title: CLAUDE[ref].review.title,
+    status: "Claude draft, not reviewed", href: "#draft=" + ref, label: "Claude draft"}));
   const ds = drafts();
   Object.keys(ds).sort().forEach(ref => { if (DATA.index[ref]) out.push({id: "PIR-DRAFT-" + ref, ref, title: ds[ref].a.title || DATA.index[ref].title,
     status: "Draft, saved in this browser " + String(ds[ref].saved || "").slice(0, 10), href: "#new=" + ref, label: "Continue draft"}); });
-  if (all) Object.keys(DATA.index).filter(ref => !REVIEWED[ref] && !ds[ref]).forEach(ref => out.push({id: "", ref, title: DATA.index[ref].title,
+  if (all) Object.keys(DATA.index).filter(ref => !REVIEWED[ref] && !ds[ref] && !CLAUDE[ref]).forEach(ref => out.push({id: "", ref, title: DATA.index[ref].title,
     status: "No review", href: "#new=" + ref, label: "Start review"}));
   return out;
 }
@@ -305,7 +379,7 @@ function search() {
 }
 
 function renderList() {
-  return `<h1>Post-incident reviews</h1><p class="sub">Completed reviews live in the repository (pir/reviews/) and are checked against the data. Drafts are saved in this browser only. Start a review from any record here or from the Incident Portal.</p>` +
+  return `<h1>Post-incident reviews</h1><p class="sub">Completed reviews live in the repository (pir/reviews/) and are checked against the data. Drafts you write are saved in this browser only; Claude's drafts (pir/drafts/) are written by scripts/draft_pir.py, checked against the same facts, and wait for people to review them. Start a review from any record here or from the Incident Portal.</p>` +
     `<div class="filters"><label>Event from<input type="date" id="f-from"></label><label>to<input type="date" id="f-to"></label>` +
     `<label>Ticket number<input type="text" id="f-ticket" placeholder="INC, CHG, WO, MOP or PM"></label><label>Device name<input type="text" id="f-device" placeholder="e.g. CDU-A2, a07-ct04, leaf-a04-r1"></label>` +
     `<label class="ck"><input type="checkbox" id="f-near"> Include connected devices</label><label class="ck"><input type="checkbox" id="f-all"> Also records with no review</label>` +
@@ -322,6 +396,11 @@ function show() {
     document.getElementById("f-clear").onclick = () => { doc.querySelectorAll(".filters input").forEach(el => el.type === "checkbox" ? el.checked = false : el.value = ""); search(); };
     search();
   } else if (mode === "example") doc.innerHTML = render(DATA.index[BY_ID[current].ref], BY_ID[current], false);
+  else if (mode === "claude") {
+    const c = CLAUDE[claudeRef];
+    doc.innerHTML = render(DATA.index[claudeRef], c.review, false);
+    document.getElementById("startclaude").onclick = () => startFromClaude(claudeRef);
+  } else if (mode === "compare") doc.innerHTML = compare(CLAUDE[claudeRef]);
   else {
     const f = DATA.index[draftRef];
     const d = f && drafts()[draftRef];
@@ -347,7 +426,7 @@ function wireBlank() {
   if (!draftRef || !DATA.index[draftRef]) return;
   const save = () => {
     const d = drafts();
-    d[draftRef] = {saved: new Date().toISOString(), a: toReview(collect(), DATA.index[draftRef])};
+    d[draftRef] = Object.assign({}, d[draftRef] && d[draftRef].from ? {from: d[draftRef].from} : {}, {saved: new Date().toISOString(), a: toReview(collect(), DATA.index[draftRef])});
     if (saveDrafts(d)) document.getElementById("savednote").textContent = " Saved.";
   };
   doc.querySelectorAll("[data-f]").forEach(el => { el.addEventListener("input", save); el.addEventListener("change", save); });
@@ -365,12 +444,14 @@ function download(text, name, type) {
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click();
 }
 
-function setMode(m, opt) {   // #reviews, #PIR-2026-001 (or #example), #blank, #new=<record>
+function setMode(m, opt) {   // #reviews, #PIR-2026-001 (or #example), #blank, #new=<record>, #draft=<record>, #compare=<record>
   mode = m;
   if (m === "example" && opt) current = opt;
   if (m === "blank") draftRef = opt || "";
+  if (m === "claude" || m === "compare") claudeRef = opt;
   ["list", "example", "blank"].forEach(k => document.getElementById("t-" + k).classList.toggle("on", k === m));
-  const hash = m === "list" ? "#reviews" : m === "example" ? (current === DATA.reviews[0].id ? "#example" : "#" + current) : draftRef ? "#new=" + draftRef : "#blank";
+  const hash = m === "list" ? "#reviews" : m === "claude" ? "#draft=" + claudeRef : m === "compare" ? "#compare=" + claudeRef
+    : m === "example" ? (current === DATA.reviews[0].id ? "#example" : "#" + current) : draftRef ? "#new=" + draftRef : "#blank";
   if (location.hash !== hash) history.replaceState(null, "", hash);
   show();
 }
@@ -380,6 +461,8 @@ function route() {
   else if (h === "command" || h === "replay") location.replace("../emergency/#" + h);   // the runbook moved to the Emergency tab
   else if (h === "blank") setMode("blank");
   else if (h.startsWith("new=")) setMode("blank", h.slice(4).toUpperCase());
+  else if (h.startsWith("draft=") && CLAUDE[h.slice(6).toUpperCase()]) setMode("claude", h.slice(6).toUpperCase());
+  else if (h.startsWith("compare=") && CLAUDE[h.slice(8).toUpperCase()] && CLAUDE[h.slice(8).toUpperCase()].signed) setMode("compare", h.slice(8).toUpperCase());
   else if (BY_ID[h]) setMode("example", h);
   else setMode("example", DATA.reviews[0].id);
 }
@@ -388,7 +471,7 @@ document.getElementById("t-example").onclick = () => setMode("example");
 document.getElementById("t-blank").onclick = () => setMode("blank", draftRef);
 document.getElementById("plainonly").onchange = e => document.body.classList.toggle("plainonly", e.target.checked);
 document.getElementById("print").onclick = () => window.print();
-document.getElementById("md").onclick = () => download(toMarkdown(), (mode === "example" ? current : draftRef ? "PIR-DRAFT-" + draftRef : "PIR-draft") + ".md", "text/markdown");
+document.getElementById("md").onclick = () => download(toMarkdown(), (mode === "example" ? current : mode === "claude" || mode === "compare" ? "PIR-DRAFT-" + claudeRef : draftRef ? "PIR-DRAFT-" + draftRef : "PIR-draft") + ".md", "text/markdown");
 window.addEventListener("hashchange", route);
 route();
 </script>
