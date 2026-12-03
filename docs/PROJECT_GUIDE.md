@@ -14,7 +14,7 @@ At a partner-operated GPU data center site, partners do the hands-on work and th
 
 | Component | Where |
 |---|---|
-| Repository | https://github.com/JasonMossotti/dco-vendor-scorecard (public; the owner renamed the account from RexFeral on 2026-10-04) |
+| Repository | https://github.com/JasonMossotti/dco-vendor-scorecard (public) |
 | Live demo (GitHub Pages) | https://jasonmossotti.github.io/dco-vendor-scorecard/ opens on **Unified Site Management**, an overview (`scripts/render_hub.py`, `templates/hub.html`) with a two-row tab bar on every page (`src/scorecard/sitenav.py`; the brand with Agreements, Glossary, and Devices on top, the working tabs below): Overview, Scorecards (prebuilt at `/app/`; the Python app that generates a new month at `/app/lab/`), Availability, Alarm Board, Incident Portal, Emergency, Post-Incident Review, Weekly Review, Failure Patterns, Energy, GPU Health, Telemetry, Deployments |
 | SLA (generated) | `docs/sla/IT_PARTNER_SLA.md` from `sla/it_partner.yaml` + `sla/common.yaml`: 24 sections plus appendices |
 | Scorecard and discrepancy reports (generated) | `reports/scorecard.md`, `reports/discrepancy_report.md` |
