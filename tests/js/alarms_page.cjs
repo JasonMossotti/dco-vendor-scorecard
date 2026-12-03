@@ -19,8 +19,9 @@ ok(tab("board").classList.contains("on") && t().includes("Alarm history board"),
 const val = id => d.getElementById(id).value;
 ok(val("from") === "2026-08-30" && val("fromtime") === "19:00" && val("to") === "2026-09-27" && val("totime") === "18:59",
    `the time period defaults to the whole sample in CDT: ${val("from")} ${val("fromtime")} to ${val("to")} ${val("totime")}`);
-ok(d.getElementById("now").textContent.startsWith("Aug 30 19:00:00") && +d.getElementById("t").value === Date.parse(D.window.start) && rows().length === 0
-   && t().includes("Opened at the start of the selected period"), "opens at the start of the selected period, not at the rack A07 event: " + d.getElementById("now").textContent);
+ok(d.getElementById("now").textContent.startsWith("Sep 15 12:40") && rows().length > 0 && d.querySelector("#alarms tr.row.out_of_scope")
+   && t().includes("Opened during the rack A07 outage") && !t().includes("Opened at the start of the selected period"),
+   "a first visit opens during the rack A07 outage, so the board is never empty: " + d.getElementById("now").textContent);
 const slider = d.getElementById("t");
 const at = iso => { slider.value = String(Date.parse(iso)); fire(slider, "input"); };
 at("2026-09-15T17:40:00Z");   // during the rack A07 outage, just after the overrun alert

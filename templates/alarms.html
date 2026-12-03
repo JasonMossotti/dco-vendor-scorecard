@@ -395,7 +395,7 @@ function board() {
     <h1>${live ? "Live event board" : "Alarm history board"}</h1>
     <p class="sub">${live
       ? "Simulated live feed: the synthetic sample month runs on your clock, re-dated to today, so trouble tickets, change work, and alarms arrive as they would live. Cleared alarms drop off after 6 hours; closed tickets after the time chosen on the Tickets panel. Nothing here comes from a real system."
-      : `Both partners' alarm feeds in one table, checked against declared change work. Replay of the synthetic sample month (${esc(local(W0))} to ${esc(local(W1 - 1))} CDT). Rows that do not reconcile with an approved change are pinned to the top. ${S.T === S.from ? `Opened at the start of the selected period (${esc(fmt(S.from, OFF, false))} CDT); press Play, End of data, or Replay Sep 15 for the rack A07 outage.` : ""}`}</p>
+      : `Both partners' alarm feeds in one table, checked against declared change work. Replay of the synthetic sample month (${esc(local(W0))} to ${esc(local(W1 - 1))} CDT). Rows that do not reconcile with an approved change are pinned to the top. ${S.T === A07_AT && S.from === W0 ? `Opened during the rack A07 outage on Sep 15, the month's cross-partner event; press Play to run on from here, End of data, or move the slider to any minute of the month.` : ""}${S.T === S.from ? `Opened at the start of the selected period (${esc(fmt(S.from, OFF, false))} CDT); press Play, End of data, or Replay Sep 15 for the rack A07 outage.` : ""}`}</p>
     ${bar}
     <div id="alertwrap">${banner(T)}</div>
     <div id="chipwrap">${chips(T)}</div>
@@ -746,7 +746,7 @@ document.getElementById("doc").addEventListener("click", e => {
 document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { stop(); go(b.dataset.view); });
 const h = location.hash.slice(1);
 S.view = ["board", "changes", "notify", "about"].includes(h) ? h : "board";
-if (h === "a07") S.T = A07_AT;   // a link straight to the rack A07 outage on the history board
+if (!h || h === "board" || h === "a07") S.T = A07_AT;   // the history board opens during the rack A07 outage, so a first visit shows the month's key event
 if (h === "live") setMode("live"); else render();
 </script>
 </body>
