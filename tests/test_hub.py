@@ -70,6 +70,14 @@ def test_overview_agrees_with_the_app_table(facts):
     assert rows["Findings (S1)"]["Landlord"].startswith(f"{facts['ll']['findings']} (")
 
 
+def test_overview_names_the_last_day_and_a_short_path(site, facts):
+    """The window reads as every other page does (last day, not the exclusive end), and Start here links four story pages."""
+    assert facts["window"] == "Aug 31 to Sep 27, 2026"
+    html = (site / "index.html").read_text(encoding="utf-8")
+    start = html.split('<section class="start">')[1].split("</section>")[0]
+    assert [h for h in ("app/", "availability/", "alarms/", "weekly/") if f'href="{h}"' in start] == ["app/", "availability/", "alarms/", "weekly/"]
+
+
 def test_site_has_every_page(site):
     for path in PAGES:
         assert (site / path / "index.html").exists(), path

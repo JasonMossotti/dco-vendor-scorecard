@@ -86,7 +86,7 @@ Every page is a static HTML file with its data embedded as JSON, so it loads ins
 
 ![Overview page](docs/images/overview.png)
 
-**What it shows.** The landing page: each partner's self-report beside the measured result, then one card per function with its headline numbers (120 alarms this month, 11 expected from change work, 4 outside declared impact; 152 partner records, 30 that do not reconcile) and a button into each. A tab bar at the top of every page reaches every function.
+**What it shows.** The landing page: each partner's self-report beside the measured result, then one card per function with its headline numbers (120 alarms this month, 11 expected from change work, 4 outside declared impact; 152 partner records, 30 that do not reconcile) and a button into each. A **Start here** strip links the four pages that tell the story fastest: Scorecards, Availability, the rack A07 outage, and the Weekly Review. A tab bar at the top of every page reaches every function.
 
 **How it works.** `scripts/render_hub.py` fills `templates/hub.html` by computing every number with the same data and code as the page it links to, and `tests/test_hub.py` checks they agree, so the overview can never disagree with a report. The tab bar is defined once in `src/scorecard/sitenav.py` and injected into every page by `scripts/build_site.py`, which also links every ticket number on a page to its record in the Incident Portal.
 

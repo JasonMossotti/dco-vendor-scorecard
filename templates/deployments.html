@@ -53,6 +53,7 @@ ol.proc li, ul.acc li { margin:3px 0; }
 .scroll { overflow-x:auto; }
 p.finding { border-left:3px solid var(--bad); padding:4px 10px; background:#fdf1f0; border-radius:4px; }
 @media (max-width:860px) { .wrap { grid-template-columns:1fr; } nav.tree { position:static; max-height:45vh; } main { padding:16px 14px; } }
+@media screen and (max-width:760px) { main table { display:block; overflow-x:auto; max-width:100%; } } /* phones: a wide table scrolls by itself, the page does not */
 @media print { nav.tree, header.top { display:none; } .wrap { display:block; } }
 </style>
 </head>
