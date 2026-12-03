@@ -1,0 +1,83 @@
+name: Draft post-incident reviews with Claude
+
+# Runs scripts/draft_pir.py in GitHub Actions instead of on the owner's machine, then commits pir/drafts/ to the branch.
+#   On a pull request: add the label "draft-pirs". The records drafted are the pilot list below (RECORDS).
+#   Any time: Actions tab > this workflow > Run workflow, pick the branch, and list the records.
+# Needs the repository secret ANTHROPIC_API_KEY (Settings > Secrets and variables > Actions). About $0.20 per record.
+# A record that already has a saved response in pir/drafts/raw/ is skipped, so a second run spends nothing on it.
+
+on:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      records:
+        description: "Records to draft, separated by spaces"
+        required: true
+        default: "INC3900001 INC3100714"
+
+permissions:
+  contents: write        # commit pir/drafts/ to the branch
+  pull-requests: write   # take the label off when done, so adding it again runs again
+
+concurrency:
+  group: pir-drafts-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  RECORDS: ${{ github.event.inputs.records || 'INC3900001 INC3100714' }}
+
+jobs:
+  draft:
+    if: github.event_name == 'workflow_dispatch' || (github.event.label.name == 'draft-pirs' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install dependencies (with the Anthropic SDK)
+        run: pip install -r requirements-claude.txt
+      - name: Check the API key is set
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::error::Add the repository secret ANTHROPIC_API_KEY (Settings > Secrets and variables > Actions > New repository secret), then run again."
+            exit 1
+          fi
+      - name: Draft each record (skips any already drafted)
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          for r in $RECORDS; do
+            if [ -f "pir/drafts/raw/$r.json" ]; then echo "$r: already drafted, skipped"; continue; fi
+            python scripts/draft_pir.py --ref "$r" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+      - name: Check the drafts (rebuild byte for byte, every check, the draft tests)
+        run: |
+          python scripts/draft_pir.py --check
+          python scripts/render_pir.py --check
+          python -m pytest -q tests/test_pir_drafts.py tests/test_pir.py
+      - name: Keep a failed draft's response for reading
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pir-drafts-failed
+          path: build/pir_drafts/
+          if-no-files-found: ignore
+      - name: Commit pir/drafts/ to the branch
+        run: |
+          git add pir/drafts
+          if git diff --cached --quiet; then echo "Nothing new to commit."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Claude-drafted post-incident reviews: $RECORDS (drafted in GitHub Actions)"
+          git push origin "HEAD:${{ github.head_ref || github.ref_name }}"
+      - name: Take the label off
+        if: always() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X DELETE "repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/labels/draft-pirs" || true
