@@ -5,7 +5,7 @@
 
 **Site operations for a partner-operated GPU data center, verified with independent telemetry instead of partner self-reporting.**
 
-**▶ [Open Unified Site Management](https://jasonmossotti.github.io/dco-vendor-scorecard/)**, the live demo: scorecards and service credits for three partners, fleet availability, an alarm board, an incident portal, emergency procedures with call lists and an Incident Commander runbook, post-incident reviews, a weekly operations review with a one-page leadership brief, a failure pattern review, PUE, GPU health, minute-by-minute telemetry for every device family with a site health dashboard, the Hall B rollout and Hall C readiness, the contracts with an ownership trainer, a glossary, and a device directory with an asset register, all built from one synthetic site and one set of contracts.
+**▶ [Open Unified Site Management](https://jasonmossotti.github.io/dco-vendor-scorecard/)**, the live demo: scorecards and service credits for three partners, fleet availability, an alarm board, an incident portal, emergency procedures with call lists and an Incident Commander runbook, post-incident reviews, a daily standup, a maintenance and change calendar, safety (EHS) and PM coverage, a weekly operations review with a one-page leadership brief, a failure pattern review, PUE, GPU health, minute-by-minute telemetry for every device family with a site health dashboard, a live page for the whole site, the Hall B rollout and Hall C readiness, the contracts with an ownership trainer, a glossary, a certification register with a training portal (courses, job guides, PM guides, quizzes), and a device directory with an asset register, all built from one synthetic site and one set of contracts.
 
 > Portfolio demonstration. All data, parties, sites, and commercial terms are synthetic and fictional. Not affiliated with, or based on internal information from, any real company.
 
@@ -36,7 +36,7 @@ One outage crosses the boundary between them: during planned work on rack A07's 
 | [Incident Portal](#incident-portal) | What do the partners' own tickets, work orders, and dispatch records say, record by record? | [open](https://jasonmossotti.github.io/dco-vendor-scorecard/tickets/) |
 | [Emergency](#emergency) | A P1 has started: what do we do first, who acts, what do we ask on the bridge, and who must be told by when? | [open](https://jasonmossotti.github.io/dco-vendor-scorecard/emergency/) |
 | [Post-Incident Review](#post-incident-review) | What happened in an event, why, and what are we doing about it? | [open](https://jasonmossotti.github.io/dco-vendor-scorecard/pir/) |
-| [Operations](#operations) | What work is booked between now and first compute, and does any of it leave a system without its redundant unit? Is every permit, lockout, and training record in order? | [open](https://jasonmossotti.github.io/dco-vendor-scorecard/ops/) |
+| [Operations](#operations) | What do we cover at this morning's standup? What work is booked between now and first compute, and does any of it leave a system without its redundant unit? Is every permit, lockout, and training record in order? Does every Landlord device have its next PM booked in time? | [open](https://jasonmossotti.github.io/dco-vendor-scorecard/ops/) |
 | [Weekly Review](#weekly-operations-review) | What do we discuss with the partners this week, and what does leadership need to know? | [open](https://jasonmossotti.github.io/dco-vendor-scorecard/weekly/) |
 | [Failure Patterns](#failure-pattern-review) | Which failures cluster beyond chance, and who owns the fix? | [open](https://jasonmossotti.github.io/dco-vendor-scorecard/patterns/) |
 | [Energy](#energy-and-pue) | What is the site's PUE, and does the Landlord's report reconcile with the meters? | [open](https://jasonmossotti.github.io/dco-vendor-scorecard/energy/) |
@@ -46,7 +46,7 @@ One outage crosses the boundary between them: during planned work on rack A07's 
 | [Deployments](#deployments) | Where is the Hall B rollout, is Hall C ready for first compute, and do the records of both hold up? | [open](https://jasonmossotti.github.io/dco-vendor-scorecard/deployments/) |
 | [Agreements](#agreements-slas-as-code) | What exactly did each party agree to, and who owns which fault? | [open](https://jasonmossotti.github.io/dco-vendor-scorecard/agreements/) |
 | [Glossary](#glossary-and-code-popups) | What does this code mean, and where is it defined? | [open](https://jasonmossotti.github.io/dco-vendor-scorecard/glossary/) |
-| [Training](#training-certification-register) | Does everyone who worked here this month hold every credential the work needs, and what lapses next? | [open](https://jasonmossotti.github.io/dco-vendor-scorecard/training/) |
+| [Training](#training-certification-register) | Does everyone who worked here this month hold every credential the work needs, and what lapses next? Where are the courses, job guides, PM guides, and quizzes for this site? | [open](https://jasonmossotti.github.io/dco-vendor-scorecard/training/) |
 | [Devices](#devices-location-pins-and-detail-sheets) | What is this device, where is it, what does it connect to, and does the asset register agree? | [open](https://jasonmossotti.github.io/dco-vendor-scorecard/devices/) |
 
 Then: [how it fits together](#how-it-fits-together), [the site](#the-site), [the data and the engines](#the-data-and-the-engines), [measuring on months the code never saw](#measuring-on-months-the-code-never-saw), [toward live data](#toward-live-data-the-read-only-collector), [tests and deployment](#tests-and-deployment), [run it locally](#run-it-locally), and the [project layout](#project-layout).
@@ -69,10 +69,10 @@ flowchart LR
   SLA --> ENG
   SITE --> ENG
   ENG --> REP["Scorecards, findings,<br/>credits, CAPs<br/>reports/"]
-  DATA --> HIST["Layers on their own random streams<br/>security · history · changes · energy · GPU health<br/>telemetry · deployments · readiness · assets · fire<br/>incident comms (data/*/)"]
+  DATA --> HIST["Layers on their own random streams<br/>security · history · changes · energy · GPU health<br/>telemetry · deployments · readiness · assets · fire<br/>incident comms · audit · calendar · EHS · quarter<br/>certs · engineer notes · PM coverage (data/*/)"]
   REP --> PAGES
   HIST --> PAGES
-  JUDG["Human judgment (YAML)<br/>pir/ · weekly/notes/ · weekly/brief/ · patterns/"] --> PAGES
+  JUDG["Human judgment (YAML)<br/>pir/ · weekly/notes/ · weekly/brief/ · patterns/ · qbr/notes/"] --> PAGES
   SLA --> DOCS["Contracts, glossary<br/>docs/sla/ · docs/glossary/"]
   SITE --> DWG["Drawings, locations,<br/>device directory<br/>docs/site/"]
   DOCS --> PAGES
@@ -152,7 +152,7 @@ Every page is a static HTML file with its data embedded as JSON, so it loads ins
 
 ![Incident Portal with the rack A07 incident open](docs/images/incident-portal.png)
 
-**What it shows.** Every partner record of the sample month the way the Customer's read-only records access would deliver it: 75 IT Partner incidents (ServiceNow-style INC records), 2 CHG changes from the Customer's change board, 14 Landlord work orders and 18 PM tasks (Maximo-style maintenance records), and 10 MOPs, 119 in all. Drop-downs filter by type, partner, priority, state, hall, category, findings, and dates; the search looks in every field or just one (number, device, part or serial, person ID, work notes, alarm, finding). Each record opens with the partner's fields exactly as stored, **what the Customer's data says** (measured T0 to validated return to service beside what the ticket reported), a timeline at a glance with one lane per party, the exact source records, its alarms, the findings that name it, and related records: the links the records make, the relations a person confirmed, and leads suggested by the data with the reasons that scored them and a button to confirm or deny each one.
+**What it shows.** Every partner record of the sample month the way the Customer's read-only records access would deliver it: 75 IT Partner incidents (ServiceNow-style INC records), 2 CHG changes from the Customer's change board, 14 Landlord work orders and 18 PM tasks (Maximo-style maintenance records), 10 MOPs, 6 fire protection impairments (IMP), and 27 Security Partner dispatch records (SIR), 152 in all. Drop-downs filter by type, partner, priority, state, hall, category, findings, and dates; the search looks in every field or just one (number, device, part or serial, person ID, work notes, alarm, finding). Each record opens with the partner's fields exactly as stored, **what the Customer's data says** (measured T0 to validated return to service beside what the ticket reported), a timeline at a glance with one lane per party, the exact source records, its alarms, the findings that name it, and related records: the links the records make, the relations a person confirmed, and leads suggested by the data with the reasons that scored them and a button to confirm or deny each one.
 
 **How it works.**
 - `src/scorecard/tickets.py` assembles each record from the dataset. Tickets and work orders reuse the post-incident review's timeline builder (`pir.build_review`); changes add the rack's Redfish inventory changes; MOPs add their work orders and PM tasks; PM tasks add the engineer's badge entries.
@@ -197,7 +197,7 @@ Every page is a static HTML file with its data embedded as JSON, so it loads ins
 
 The technical sections follow: response against targets, every alarm and event reproduced exactly from its source record, the attribution decision, contract and EHS consequences, contributing factors (classified the way Uptime classifies human-error outages), lessons including where we got lucky, owned and dated action items, the communications log, a repeat-event check, and sign-off. A plain-language toggle hides the technical sections for leadership; the review prints to PDF or exports to Markdown.
 
-**How it works.** Facts come from the data, judgment comes from people. `src/scorecard/pir.py` builds every time, duration, and source record from the dataset, for any of the 119 records the Incident Portal holds: a rack losing power is measured from the power loss through the handoff (FA-3) to the return to service, any other incident or work order from the Customer's measured start of the event against that partner's target for its priority, and a change, MOP, or maintenance task against its approved or due window and the work its records show. The written part of each review lives in `pir/reviews/*.yaml`. Tests hold the prose to the facts: every clock time and every duration a review quotes must exist in its facts, every source record must be reproduced exactly, each repeat event must be ruled in or out, no action may be shown open past its due date as of the review's own snapshot, and no review may name an individual. `scripts/render_pir.py` writes the page and one Markdown review per YAML file (for example [`docs/pir/PIR-2026-001.md`](docs/pir/PIR-2026-001.md)); a jsdom browser test exercises the page, its search, and its drafts in CI. The runbook (`config/incident_command.yaml`) reads its contract clocks from the agreements, so the bridge's 15 minutes, the review's 5 business days, the leads' 30-minute cadence (the stricter of the two SLAs' P1 terms), and NT-1's 5-minute page can never drift from the contracts. The records had no bridge timestamps, so the replay adds an incident comms log on its own random stream (`data/incident_comms/`, from `config/incident_comms.yaml`); tests hold it to the records (restoration declared only after the busway shows the feed closed, return to service only after the scheduler shows the nodes back) and to the review (every leadership update the review lists is in the log at the same minute, word for word), and every time and factor a miss's note quotes must be in the facts ([`docs/emergency/incident-command.md`](docs/emergency/incident-command.md)).
+**How it works.** Facts come from the data, judgment comes from people. `src/scorecard/pir.py` builds every time, duration, and source record from the dataset, for any of the 152 records the Incident Portal holds: a rack losing power is measured from the power loss through the handoff (FA-3) to the return to service, any other incident or work order from the Customer's measured start of the event against that partner's target for its priority, and a change, MOP, or maintenance task against its approved or due window and the work its records show. The written part of each review lives in `pir/reviews/*.yaml`. Tests hold the prose to the facts: every clock time and every duration a review quotes must exist in its facts, every source record must be reproduced exactly, each repeat event must be ruled in or out, no action may be shown open past its due date as of the review's own snapshot, and no review may name an individual. `scripts/render_pir.py` writes the page and one Markdown review per YAML file (for example [`docs/pir/PIR-2026-001.md`](docs/pir/PIR-2026-001.md)); a jsdom browser test exercises the page, its search, and its drafts in CI. The runbook (`config/incident_command.yaml`) reads its contract clocks from the agreements, so the bridge's 15 minutes, the review's 5 business days, the leads' 30-minute cadence (the stricter of the two SLAs' P1 terms), and NT-1's 5-minute page can never drift from the contracts. The records had no bridge timestamps, so the replay adds an incident comms log on its own random stream (`data/incident_comms/`, from `config/incident_comms.yaml`); tests hold it to the records (restoration declared only after the busway shows the feed closed, return to service only after the scheduler shows the nodes back) and to the review (every leadership update the review lists is in the log at the same minute, word for word), and every time and factor a miss's note quotes must be in the facts ([`docs/emergency/incident-command.md`](docs/emergency/incident-command.md)).
 
 ## Weekly Operations Review
 
@@ -253,6 +253,16 @@ The data weeks are reported as found: four jobs took a unit out on a surge day, 
 Click a permit for its timeline against the device and the job, or a finding for its evidence. The A07 outage shows up on its own: the B-side tap-off was opened before any job on it existed, so no permit covers it (PIR-2026-001 refers it to Customer EHS). Reported near misses and stop-work uses are counted and are never findings.
 
 **How it works.** `src/scorecard/ehs.py` works out from the records which jobs need which permit (`config/ehs.yaml`: a Landlord MOP or maintenance record by its work type, a corrective work order by its fault class, the IT Partner's overhead cabling step), takes the work from what the device recorded, and compares the permits and training records (`data/ehs/`, own random stream, `scripts/generate_ehs.py`) with them. Four record problems are planted; `python scripts/render_ehs.py --robustness 60 --jobs 4` scores 60 generated months. The weekly pack's section 8 counts the week's permits and reported events, which add up to the month. Report: [`reports/ehs.md`](reports/ehs.md).
+
+**What it shows.** **PM coverage** (`/ops/#pm`): every Landlord device the maintenance schedule covers in Halls A and B and the site-wide plant (69 devices and rooms, 90 device-task lines; Hall C joins at handover), each task's last completion, its next due date and grace limit, and whether it is booked on the maintenance calendar in time, looking ahead to Hall C first compute. Four checks:
+- a task past its grace window with nothing recorded
+- a task booked after its grace window
+- a task due before first compute with nothing booked
+- a device that needs PM and has no record (no baseline)
+
+The sample has 14 findings (PMC-1 to PMC-14): 2 overdue, 3 booked late, 5 due with nothing booked, and 4 tasks with no baseline (thermal walls, CRAHs, facility water pumps, and medium-voltage switchgear, 18 devices). Each kind has its action in the Landlord SLA's coverage procedure (section 11.1): a booking request answered within 5 business days, a late booking moved or deferred with the Customer's signature, an overdue task booked within 2 business days, a baseline within 30 days. A coverage finding is a planning finding and changes no service level. Click a line for its history or a finding for its evidence; each covered device's card on the Devices tab carries its PM line.
+
+**How it works.** `src/scorecard/pm_coverage.py` expands the Landlord SLA's maintenance schedule to every device it covers (`config/pm_program.yaml`), takes each line's last completion from the PM records, or from the opening register before the records begin (`data/pm_coverage/`, own random stream, `scripts/generate_pm.py`), and walks each due date against the Calendar's forward schedule. Three record problems are planted, one of each kind; the rest are reported as found. `python scripts/render_pm.py --robustness 60` scores 60 forward schedules and opening registers. Report: [`reports/pm_coverage.md`](reports/pm_coverage.md).
 
 ## Failure Pattern Review
 
@@ -417,7 +427,7 @@ It generates nothing and judges nothing. States are Site health's, each conditio
 
 ![Glossary, A to Z](docs/images/glossary.png)
 
-**What it shows.** Every acronym, contract code, and record ID the site uses (700 entries), A to Z or by type, with search. On every page each code has a dotted underline; clicking it opens a small card with its meaning and a link to the clause that defines it, without leaving the page. The Scorecards app has a "Look up a code" panel.
+**What it shows.** Every acronym, contract code, and record ID the site uses (744 entries), A to Z or by type, with search. On every page each code has a dotted underline; clicking it opens a small card with its meaning and a link to the clause that defines it, without leaving the page. The Scorecards app has a "Look up a code" panel.
 
 **How it works.** Contract meanings are quoted from the same YAML the scorecards are scored against (`config/glossary.yaml` points at contract paths rather than retyping them); acronyms and record families (format and an example) are written once. `scripts/render_glossary.py` scans the text of every page, contract, review, and pack for code-shaped tokens, and its `--check` mode fails CI if any of them has no meaning in the glossary. The popup script is one shared partial (`templates/partials/glossary_popup.html`).
 
@@ -500,6 +510,11 @@ Every detector is scored on freshly generated months it was not tuned on, with t
 | Change calendar | 4 of 4 planted (forward schedule), 72 of 72 cases agree or are explained | 240 of 240 on 60 forward schedules, 0 false positives |
 | EHS record checks | 4 of 4 planted, 1 of 1 as found, 135 of 135 cases agree or are explained | 240 of 240 planted, 60 of 60 as found, 0 false positives |
 | Certification register | 5 of 5 planted, 1 of 1 as found, 1,152 of 1,152 cases agree or are explained | 300 of 300 planted, 60 of 60 as found, 0 false positives; 69,318 of 69,318 cases |
+| PM coverage | 3 of 3 planted, 3 of 3 as found, 152 of 152 cases | 177 of 177 planted, 208 of 208 as found, 0 false positives (60 forward schedules and opening registers) |
+| Quality audit | 4 of 4 planted, 0 false positives | 230 of 230 planted, 0 false positives; every agreement holds |
+| Daily standup reconciles with the weekly packs | every week's days equal its pack | 240 of 240 weeks reconcile; top-three rule 1,680 of 1,680 days |
+| Quarterly review | September's column equals each published scorecard | 20 of 20 generated quarters hold every rule |
+| Engineer notes reconcile with their records | 152 of 152 records | 9,777 of 9,777 |
 | Availability reconciliations | bridge closes, IT Partner = CSL-01, stages add up | 60/60 each; 0 scheduler GPU-hours unexplained |
 | Deployment record checks | 4 of 4 | 240 of 240 (60 per check), 0 false positives (decoys: 88 pending signatures, 97 retested inspections, 60 tight energizations) |
 | Hall C readiness record checks | 4 of 4 | 240 of 240, 0 false positives |
@@ -531,6 +546,8 @@ python scripts/render_ehs.py --robustness 60 --jobs 4
 python scripts/render_standup.py --robustness 60 --jobs 4
 python scripts/render_qbr.py --robustness 20 --jobs 4
 python scripts/render_certs.py --robustness 60 --jobs 4
+python scripts/generate_engineer_notes.py --robustness 60 --jobs 4
+python scripts/render_pm.py --robustness 60
 ```
 
 ## Toward live data: the read-only collector
@@ -545,7 +562,7 @@ python scripts/render_certs.py --robustness 60 --jobs 4
 
 ## Tests and deployment
 
-- **814 tests** (pytest) run on every push. They cover the contracts, the site model's capacity checks, the generators and every data layer, the three engines, the scorecards, every telemetry section's agreement with the records, the Python app (against `tests/fake_streamlit.py`), and the written reviews, notes, and briefs held to the facts. The pages (Scorecards, PIR, weekly, Telemetry, Availability, and others) are exercised in a real DOM with jsdom (`tests/js/`).
+- **911 tests** (pytest) run on every push. They cover the contracts, the site model's capacity checks, the generators and every data layer, the three engines, the scorecards, every telemetry section's agreement with the records, the Python app (against `tests/fake_streamlit.py`), and the written reviews, notes, and briefs held to the facts. The pages (Scorecards, PIR, weekly, Telemetry, Availability, and others) are exercised in a real DOM with jsdom (`tests/js/`).
 - **Generated files are checked, not trusted:** CI runs each renderer with `--check` (contracts, drawings, reports, reviews, packs, patterns, alarms, telemetry, glossary), and the tests fail if any committed copy is stale.
 - **Deploy:** the "Deploy demo to GitHub Pages" workflow runs the tests, generates a fresh "latest 4 weeks" dataset, builds the static site with `scripts/build_site.py`, and publishes it. It also runs every Monday at 06:00 UTC so that dataset stays current.
 - To host on AWS instead (S3, EC2, or a production-shaped architecture), see [`docs/DEPLOY_AWS.md`](docs/DEPLOY_AWS.md).
@@ -557,7 +574,7 @@ pip install -r requirements-live.txt     # everything, including the live collec
 python scripts/render_sla.py && python scripts/render_site.py && python scripts/generate_data.py \
   && python scripts/run_engine.py && python scripts/build_scorecard.py && python scripts/run_landlord.py \
   && python scripts/generate_security.py && python scripts/run_security.py \
-  && python scripts/generate_incident_comms.py && python scripts/render_pir.py && python scripts/render_weekly.py \
+  && python scripts/generate_incident_comms.py && python scripts/render_pir.py && python scripts/render_emergency.py && python scripts/render_weekly.py \
   && python scripts/generate_history.py && python scripts/generate_predict.py && python scripts/render_patterns.py \
   && python scripts/generate_changes.py && python scripts/render_alarms.py \
   && python scripts/generate_gpu_health.py && python scripts/render_gpu_health.py \
@@ -567,7 +584,8 @@ python scripts/render_sla.py && python scripts/render_site.py && python scripts/
   && python scripts/render_availability.py && python scripts/generate_assets.py && python scripts/render_assets.py && python scripts/render_predict.py && python scripts/render_live.py \
   && python scripts/generate_audit.py && python scripts/render_audit.py \
   && python scripts/generate_calendar.py && python scripts/render_calendar.py && python scripts/render_ehs.py && python scripts/render_standup.py \
-  && python scripts/generate_quarter.py && python scripts/render_qbr.py
+  && python scripts/generate_quarter.py && python scripts/render_qbr.py && python scripts/generate_certs.py && python scripts/render_certs.py && python scripts/generate_engineer_notes.py \
+  && python scripts/generate_pm.py && python scripts/render_pm.py
 pytest -q                                   # the full suite takes a while; pytest -q tests/test_hub.py runs one file
 python scripts/build_site.py --out _site    # the whole site; serve it with: python -m http.server -d _site
 streamlit run app/streamlit_app.py          # the "Try another month" app on its own
@@ -608,12 +626,19 @@ src/scorecard/emergency.py       Emergency procedures, the decision tree, call l
 src/scorecard/weekly.py          Weekly operations review facts, as of each week's end
 src/scorecard/scorecards_page.py Prebuilt Scorecards page data (three engines on each shipped dataset) and service credits
 src/scorecard/availability.py    Availability rollup: scheduler, GPU-hours lost by owner, the bridge, repair stages, spares
-src/scorecard/telemetry*.py      Telemetry checks per section (GPU, CDU, power, network, mechanical, management, storage)
+src/scorecard/telemetry*.py      Telemetry checks per section (GPU, CDU, power, utility, network, mechanical, management, storage)
 src/scorecard/site_health.py     Site health: redundancy against the design at any hour
 src/scorecard/live_status.py     Live: the whole site minute by minute, reconciled with Site health
 src/scorecard/fire.py            Fire protection impairments reconciled against the fire panel
 src/scorecard/audit.py           Monthly quality audit: the random sample, the walk-down, and the records check
 src/scorecard/qbr.py             Quarterly business review: three months per partner, the multi-month rules, proposals
+src/scorecard/standup.py         Daily standup: one page per day, reconciled with the weekly packs
+src/scorecard/change_calendar.py Maintenance and change calendar: every booked job checked against the redundancy groups
+src/scorecard/ehs.py             Safety (EHS): the monthly report, permits, and record checks
+src/scorecard/pm_coverage.py     PM coverage: every Landlord device's last and next PM against the forward schedule
+src/scorecard/certifications.py  Certification register checked against shifts and work records
+src/scorecard/engineer_notes.py  Engineer notes on every Incident Portal record, held to the record's facts
+src/scorecard/predict/           Predictive maintenance detectors (optics, GPU memory, CDU filter, CDU pumps)
 src/scorecard/assets.py          Asset register reconciled against the devices, ledger, RMA, custody, and certificates
 src/scorecard/readiness.py       Hall C readiness: commissioning, readiness gates, forecast, record checks
 src/scorecard/relations.py       Related-record suggestions, scored and explained
@@ -632,6 +657,7 @@ app/streamlit_app.py             "Try another month" app (Streamlit; runs in the
 pir/reviews/*.yaml               Written part of each post-incident review
 weekly/notes/*.yaml              Written part of a weekly review (decisions, asks, commentary)
 weekly/brief/*.yaml              Written part of each week's leadership brief (risks, decisions needed, asks)
+qbr/notes/*.yaml                 Written part of the quarterly review (notes on each proposal)
 config/ownership_trainer.yaml    Ownership trainer scenarios (what a technician sees; answers come from the agreement)
 patterns/lessons.yaml            Written part of the pattern review (root causes, lessons, actions)
 config/change_alarms.yaml        Alarm map, change-type catalog, robustness plants
@@ -639,11 +665,12 @@ config/energy.yaml               Weather, chiller plant, and meter model for the
 config/gpu_health.yaml           GPU health layer: watches per XID, thresholds, plants
 config/glossary.yaml             Code meanings: contract paths, acronyms, record families
 config/deployments.yaml          Deployment standard work: gates, steps, sign-off roles, inspections, authority profiles
+config/pm_program.yaml           PM program: tasks, intervals, grace, and the devices each covers
 config/security.yaml             Security layer: guards, doors, cameras, tours, visitors, leavers, media
 config/deployments_data.yaml     Synthetic deployment record settings and planted records
 config/jira_fields.yaml          Jira field map: project keys, custom field ids, CSV headers, status categories
-scripts/render_*.py              One renderer per page or document (sla, site, hub, scorecards, availability, pir, weekly, patterns, alarms, energy, gpu_health, telemetry, fire, assets, deployments, tickets, glossary, agreements, devices)
-scripts/generate_*.py            Synthetic data: sample, security, history, change layer, incident comms, energy meters, GPU health, telemetry, deployment record, readiness, assets, fire
+scripts/render_*.py              One renderer per page or document (sla, site, hub, scorecards, availability, pir, weekly, patterns, alarms, energy, gpu_health, telemetry, live, fire, assets, predict, audit, qbr, calendar, ehs, standup, pm, ops, certs, training, emergency, deployments, tickets, glossary, agreements, devices)
+scripts/generate_*.py            Synthetic data: sample, security, history, change layer, incident comms, energy meters, GPU health, telemetry, deployment record, readiness, assets, fire, predict, audit, calendar, EHS, quarter, certs, engineer notes, PM opening register
 scripts/run_engine.py            IT Partner engine -> reports/
 scripts/run_landlord.py          Landlord engine -> Landlord and attribution reports
 scripts/run_security.py          Security Partner engine -> Security reports
